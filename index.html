@@ -156,6 +156,7 @@ details.set .stack{margin-top:10px}
       <label>Tên quán<input id="newName" maxlength="60" placeholder="VD: 1998 Saikutsu – cơ sở 1"></label>
       <label>Mật khẩu (ít nhất 4 ký tự)<input id="newPw" type="password" autocomplete="new-password"></label>
       <label>Nhập lại mật khẩu<input id="newPw2" type="password" autocomplete="new-password"></label>
+      <label>Đơn vị tiền của quán<select id="newCur"><option value="KRW">Won ₩ (quán ở Hàn Quốc)</option><option value="VND">Đồng ₫ (quán ở Việt Nam)</option></select></label>
       <label class="check" id="migrateRow" hidden><input type="checkbox" id="migrate" checked> Chuyển sổ cũ (chưa có mật khẩu) trên máy này vào quán mới</label>
       <p class="warn">Hãy ghi nhớ mật khẩu. Sổ được mã hoá, nên quên mật khẩu thì không ai mở lại được, kể cả người làm app.</p>
       <button class="add" type="submit" id="createBtn">Tạo sổ</button>
@@ -234,7 +235,7 @@ details.set .stack{margin-top:10px}
       <p class="legend" id="catHint"></p>
       <p class="sect">2. Điền số tiền</p>
       <div class="row">
-        <label>Số tiền (₩)<input id="amount" inputmode="numeric" placeholder="0"></label>
+        <label><span>Số tiền (<span class="sym">₩</span>)</span><input id="amount" inputmode="numeric" placeholder="0"></label>
         <label>Ngày<input id="date" type="date"></label>
       </div>
       <label>Ghi chú (không bắt buộc)<input id="note" placeholder="VD: đi chợ Garak"></label>
@@ -257,7 +258,7 @@ details.set .stack{margin-top:10px}
     <div class="eqform">
       <label>Tên thiết bị<input id="eqName" placeholder="VD: Thiết bị sang nhượng"></label>
       <div class="row">
-        <label>Giá (₩)<input id="eqCost" inputmode="numeric" placeholder="8,000,000"></label>
+        <label><span>Giá (<span class="sym">₩</span>)</span><input id="eqCost" inputmode="numeric" placeholder="8,000,000"></label>
         <label>Dùng được (năm)<input id="eqYears" inputmode="numeric" placeholder="8"></label>
         <label>Bắt đầu dùng từ tháng<input id="eqStart" type="month" placeholder="2026-12"></label>
       </div>
@@ -284,6 +285,13 @@ details.set .stack{margin-top:10px}
         <p class="err" id="pwErr" role="alert"></p>
       </form>
     </details>
+    <details class="set">
+      <summary>Đơn vị tiền</summary>
+      <div class="stack">
+        <label>Đơn vị tiền của sổ này<select id="setCur"><option value="KRW">Won ₩ (Hàn Quốc)</option><option value="VND">Đồng ₫ (Việt Nam)</option></select></label>
+        <p class="legend">Chỉ đổi ký hiệu và cách gọi tên các mục. App không quy đổi các số đã ghi, nên chỉ nên đổi khi sổ còn trống hoặc lỡ chọn nhầm.</p>
+      </div>
+    </details>
     <details class="set" id="rcDetails">
       <summary>Mã khôi phục</summary>
       <form class="stack" id="rcNewForm" autocomplete="off">
@@ -308,22 +316,24 @@ details.set .stack{margin-top:10px}
 
 <script>
 const CATS=[
-  {k:"von",n:"Vốn bỏ vào",s:1,t:"capital",h:"Tiền của bạn bỏ vào quán (자본)."},
-  {k:"vay",n:"Vay ngân hàng",s:1,t:"loan",h:"Tiền gốc vay được (부채). Không tính là lãi."},
-  {k:"ban",n:"Bán hàng",s:1,t:"rev",h:"Tiền thu từ khách (수익)."},
+  {k:"von",n:"Vốn bỏ vào",s:1,t:"capital",h:"Tiền của bạn bỏ vào quán (자본).",hv:"Tiền của bạn bỏ vào quán (vốn chủ sở hữu)."},
+  {k:"vay",n:"Vay ngân hàng",s:1,t:"loan",h:"Tiền gốc vay được (부채). Không tính là lãi.",hv:"Tiền gốc vay được (nợ phải trả). Không tính là lãi."},
+  {k:"ban",n:"Bán hàng",s:1,t:"rev",h:"Tiền thu từ khách (수익).",hv:"Tiền thu từ khách (doanh thu)."},
   {k:"nguyenlieu",n:"Nguyên liệu",s:-1,t:"cost",h:"Thịt, rau, gia vị, đồ uống…"},
-  {k:"thue",n:"Tiền thuê",s:-1,t:"cost",h:"Tiền thuê mặt bằng hằng tháng (월세)."},
+  {k:"thue",n:"Tiền thuê",s:-1,t:"cost",h:"Tiền thuê mặt bằng hằng tháng (월세).",hv:"Tiền thuê mặt bằng hằng tháng."},
   {k:"luong",n:"Lương",s:-1,t:"cost",h:"Lương nhân viên, part-time."},
   {k:"diennuoc",n:"Điện nước gas",s:-1,t:"cost",h:"Hoá đơn điện, nước, gas, internet."},
-  {k:"laivay",n:"Lãi ngân hàng",s:-1,t:"cost",h:"Tiền lãi trả hằng tháng (이자비용)."},
+  {k:"laivay",n:"Lãi ngân hàng",s:-1,t:"cost",h:"Tiền lãi trả hằng tháng (이자비용).",hv:"Tiền lãi trả hằng tháng (chi phí lãi vay)."},
   {k:"tragoc",n:"Trả nợ gốc",s:-1,t:"repay",h:"Trả bớt tiền gốc vay. Giảm nợ, không tính là lỗ."},
-  {k:"dautu",n:"Cọc / thiết bị",s:-1,t:"invest",h:"Tiền cọc (보증금), bếp, tủ lạnh, sửa quán. Đầu tư một lần, không trừ vào lãi tháng."},
-  {k:"marketing",n:"Quảng cáo",s:-1,t:"cost",h:"Tờ rơi, quảng cáo Naver, Baemin…"},
+  {k:"dautu",n:"Cọc / thiết bị",s:-1,t:"invest",h:"Tiền cọc (보증금), bếp, tủ lạnh, sửa quán. Đầu tư một lần, không trừ vào lãi tháng.",hv:"Tiền cọc mặt bằng, bếp, tủ lạnh, sửa quán. Đầu tư một lần, không trừ vào lãi tháng."},
+  {k:"marketing",n:"Quảng cáo",s:-1,t:"cost",h:"Tờ rơi, quảng cáo Naver, Baemin…",hv:"Tờ rơi, quảng cáo Facebook, GrabFood, ShopeeFood…"},
   {k:"khac",n:"Chi khác",s:-1,t:"cost",h:"Các khoản chi nhỏ khác."}
 ];
 const byK=Object.fromEntries(CATS.map(c=>[c.k,c]));
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString("en-US");
+let CUR="KRW";const SYM=()=>CUR==="VND"?"₫":"₩";
+const hintOf=c=>CUR==="VND"&&c.hv?c.hv:c.h;
 const signed=n=>(n>0?"+":n<0?"−":"")+fmt(Math.abs(n));
 const pad=n=>String(n).padStart(2,"0");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
@@ -373,7 +383,7 @@ async function upgradeRec(rec,pw,data){
 let saving=Promise.resolve();
 function persist(){
   if(!cur)return Promise.resolve();
-  const snap={v:2,entries:entries.slice(),equips:equips.slice()}, id=cur.id, key=cur.key;
+  const snap={v:2,cur:CUR,entries:entries.slice(),equips:equips.slice()}, id=cur.id, key=cur.key;
   saving=saving.then(async()=>{
     const {iv,ct}=await seal(key,snap);
     const a=getShops(),r=a.find(x=>x.id===id);if(!r)return;
@@ -392,7 +402,7 @@ CATS.forEach(c=>{
   const b=document.createElement("button");b.type="button";b.id="cat-"+c.k;b.setAttribute("aria-pressed","false");
   const s=document.createElement("span");s.className="s";s.textContent=c.s>0?"+":"−";
   b.append(s,document.createTextNode(c.n));
-  b.onclick=()=>{cat=c.k;[...chipsEl.children].forEach(x=>x.setAttribute("aria-pressed",String(x===b)));$("catHint").textContent=c.h;upd();};
+  b.onclick=()=>{cat=c.k;[...chipsEl.children].forEach(x=>x.setAttribute("aria-pressed",String(x===b)));$("catHint").textContent=hintOf(c);upd();};
   chipsEl.append(b);
 });
 $("date").value=today();
@@ -406,7 +416,7 @@ function upd(){
   $("addBtn").disabled=!(v>0&&c&&col);
   if(c&&v>0){
     const after=balance()+c.s*v;
-    $("preview").textContent=(c.s>0?"Cộng ":"Trừ ")+fmt(v)+" ₩ → tiền đang có còn "+fmt(after)+" ₩";
+    $("preview").textContent=(c.s>0?"Cộng ":"Trừ ")+fmt(v)+" "+SYM()+" → tiền đang có còn "+fmt(after)+" "+SYM()+"";
   } else $("preview").textContent="";
 }
 
@@ -416,7 +426,7 @@ function setNum(id,n,colorize){const el=$(id);el.textContent=colorize?signed(n):
   if(colorize){el.classList.toggle("plus",n>0);el.classList.toggle("minus",n<0);}}
 
 function render(){
-  setNum("bal",balance());$("bal").textContent=fmt(balance())+" ₩";
+  setNum("bal",balance());$("bal").textContent=fmt(balance())+" "+SYM()+"";
   $("bal").classList.toggle("minus",balance()<0);
   setNum("inTotal",sumT("capital",entries)+sumT("loan",entries));
   setNum("debt",sumT("loan",entries)-sumT("repay",entries));
@@ -476,7 +486,7 @@ function readEqForm(){
     years:Math.min(50,Number($("eqYears").value.replace(/[^\d.]/g,""))||0),start:m.length?m[1]+"-"+pad(+m[2]):""};}
 function updEq(){
   const e=readEqForm(),ok=eqValid(e);$("eqAdd").disabled=!ok||!eqReady();
-  $("eqInfo").textContent=ok?"≈ "+fmt(eqMonthly(e))+" ₩ mỗi tháng, trong "+e.years*12+" tháng (đến tháng "+endLabel(e)+").":"Điền giá, số năm và tháng bắt đầu để thêm.";}
+  $("eqInfo").textContent=ok?"≈ "+fmt(eqMonthly(e))+" "+SYM()+" mỗi tháng, trong "+e.years*12+" tháng (đến tháng "+endLabel(e)+").":"Điền giá, số năm và tháng bắt đầu để thêm.";}
 $("eqCost").addEventListener("input",()=>{const v=Number($("eqCost").value.replace(/[^\d]/g,""));$("eqCost").value=v?fmt(v):"";updEq();});
 ["eqName","eqYears","eqStart"].forEach(id=>{$(id).addEventListener("input",updEq);$(id).addEventListener("change",updEq);});
 $("eqAdd").onclick=async()=>{
@@ -491,13 +501,13 @@ $("eqAdd").onclick=async()=>{
 function renderEquip(key){
   const ul=$("eqList");ul.textContent="";
   if(!equips.length){const li=document.createElement("li");li.className="empty";li.style.display="block";
-    li.textContent="Chưa có thiết bị nào. Thêm thiết bị ở dưới, ví dụ bộ thiết bị sang nhượng 8,000,000 ₩ dùng 8 năm.";ul.append(li);}
+    li.textContent="Chưa có thiết bị nào. Thêm thiết bị ở dưới, ví dụ bộ thiết bị sang nhượng 8,000,000 "+SYM()+" dùng 8 năm.";ul.append(li);}
   [...equips].sort((a,b)=>a.start.localeCompare(b.start)).forEach(e=>{
     const li=document.createElement("li");
     const t=document.createElement("div");t.className="t";
     const c=document.createElement("div");c.className="c";c.textContent=e.name;
     const n=document.createElement("div");n.className="n";
-    n.textContent=eqValid(e)?fmt(e.cost)+" ₩ · "+e.years+" năm · tháng "+(+e.start.slice(5))+"/"+e.start.slice(0,4)+" đến "+endLabel(e):"Thiếu thông tin";
+    n.textContent=eqValid(e)?fmt(e.cost)+" "+SYM()+" · "+e.years+" năm · tháng "+(+e.start.slice(5))+"/"+e.start.slice(0,4)+" đến "+endLabel(e):"Thiếu thông tin";
     t.append(c,n);
     const a=document.createElement("div");a.className="a num minus";a.textContent="−"+fmt(eqMonthly(e))+"/th";
     const del=document.createElement("button");del.type="button";del.className="del";del.textContent="Xoá";
@@ -508,7 +518,7 @@ function renderEquip(key){
       del.disabled=true;try{await eqDelStore(e.id);}catch(err){del.disabled=false;}render();};
     li.append(t,a,del);ul.append(li);});
   if(equips.length){const li=document.createElement("li");li.className="wearsum";li.style.display="block";
-    li.textContent="Tổng hao mòn tháng "+(+key.slice(5))+"/"+key.slice(0,4)+": "+fmt(wearFor(key))+" ₩";ul.append(li);}
+    li.textContent="Tổng hao mòn tháng "+(+key.slice(5))+"/"+key.slice(0,4)+": "+fmt(wearFor(key))+" "+SYM()+"";ul.append(li);}
 }
 
 $("prevM").onclick=()=>{mM--;if(mM<1){mM=12;mY--;}render();};
@@ -522,7 +532,7 @@ $("f").addEventListener("submit",async ev=>{
   try{
     entries.push({id:newId(),cat:c.k,amount:v,date:$("date").value||today(),note:$("note").value.trim().slice(0,200),createdAt:Date.now()});
     render();await persist();
-    $("msg").textContent="Đã thêm: "+(c.s>0?"+":"−")+fmt(v)+" ₩ ("+c.n+")";
+    $("msg").textContent="Đã thêm: "+(c.s>0?"+":"−")+fmt(v)+" "+SYM()+" ("+c.n+")";
     amt.value="";$("note").value="";
   }catch(err){$("msg").textContent="Trình duyệt này không cho lưu dữ liệu. Hãy mở file bằng Chrome hoặc Safari (không dùng chế độ ẩn danh).";}
   upd();
@@ -538,7 +548,7 @@ $("expJson").onclick=async()=>{
   $("msg").textContent="Đã tải bản sao lưu (đã mã hoá).";};
 $("expCsv").onclick=()=>{
   const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';};
-  const rows=[["Ngày","Mục","Cộng/Trừ","Số tiền","Ghi chú"]].concat(
+  const rows=[["Ngày","Mục","Cộng/Trừ","Số tiền ("+SYM()+")","Ghi chú"]].concat(
     [...entries].sort((a,b)=>a.date.localeCompare(b.date)).map(e=>{const c=byK[e.cat]||{n:e.cat,s:0};return[e.date,c.n,c.s>0?"+":"-",c.s*e.amount,e.note];}));
   const name=getShops().find(x=>x.id===cur?.id)?.name||"quan";
   dl("ttokttok-"+slug(name)+"-"+today()+".csv","﻿"+rows.map(r=>r.map((v,i)=>i===3?v:q(v)).join(",")).join("\n"),"text/csv");
@@ -589,12 +599,16 @@ function enterApp(rec,key,raw,data){
   cur={id:rec.id,key,raw};
   entries=(Array.isArray(data.entries)?data.entries:[]).map(clean).filter(Boolean);
   equips=(Array.isArray(data.equips)?data.equips:[]).map(cleanEq).filter(Boolean);
-  $("shopTitle").textContent=rec.name;document.title=rec.name+" · Ttokttok";
+  CUR=data.cur==="VND"?"VND":"KRW";$("setCur").value=CUR;applyCur();$("shopTitle").textContent=rec.name;document.title=rec.name+" · Ttokttok";
   show("app");$("msg").textContent="";
   cat=null;[...chipsEl.children].forEach(x=>x.setAttribute("aria-pressed","false"));$("catHint").textContent="";
   amt.value="";$("note").value="";$("date").value=today();
   render();updEq();rcUi();
 }
+function applyCur(){document.querySelectorAll(".sym").forEach(e=>e.textContent=SYM());
+  $("note").placeholder=CUR==="VND"?"VD: đi chợ đầu mối":"VD: đi chợ Garak";}
+$("setCur").addEventListener("change",async()=>{CUR=$("setCur").value;applyCur();
+  if(cat){const c=byK[cat];if(c)$("catHint").textContent=hintOf(c);}render();updEq();await persist();$("msg").textContent="Đã đổi đơn vị tiền sang "+SYM()+".";});
 function rcUi(){const r=getShops().find(x=>x.id===cur?.id);const has=!!(r&&r.rc);
   $("rcBanner").hidden=has;
   $("rcStatus").textContent=has?"Sổ này đã có mã khôi phục. Tạo mã mới thì mã cũ sẽ không dùng được nữa.":"Sổ này chưa có mã khôi phục. Nhập mật khẩu để tạo.";}
@@ -643,7 +657,7 @@ $("createForm").addEventListener("submit",async ev=>{
   $("createBtn").disabled=true;err("Đang tạo sổ…");
   try{
     const raw=crypto.getRandomValues(new Uint8Array(32)),key=await importDek(raw),code=newRecoveryCode();
-    let data={v:3,entries:[],equips:[]};const mig=!$("migrateRow").hidden&&$("migrate").checked;
+    let data={v:3,cur:$("newCur").value==="VND"?"VND":"KRW",entries:[],equips:[]};const mig=!$("migrateRow").hidden&&$("migrate").checked;
     if(mig){const o=readOld();data.entries=o.en;data.equips=o.eq;}
     const {iv,ct}=await seal(key,data);
     const rec={id:newId(),v:3,name,pw:await wrapDek(raw,pw),rc:await wrapDek(raw,normRc(code)),iv,ct,createdAt:Date.now(),updatedAt:Date.now()};
@@ -687,7 +701,7 @@ $("rcNewForm").addEventListener("submit",async ev=>{
   const code=newRecoveryCode(),slot=await wrapDek(raw,normRc(code));
   const a=getShops(),r=a.find(x=>x.id===cur.id);r.rc=slot;r.updatedAt=Date.now();putShops(a);
   $("rcNewPw").value="";e("");$("rcDetails").open=false;
-  const key=cur.key,data={entries,equips};
+  const key=cur.key,data={cur:CUR,entries,equips};
   showCode(r.name,code,()=>{enterApp(r,key,raw,data);$("msg").textContent="Đã tạo mã khôi phục mới.";});});
 
 $("delForm").addEventListener("submit",async ev=>{
@@ -699,6 +713,7 @@ $("delForm").addEventListener("submit",async ev=>{
 let hiddenAt=0;
 document.addEventListener("visibilitychange",()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>5*60*1000&&(cur||!$("rcScreen").hidden)){rcNext=null;$("rcCode").textContent="";lock();}});
 
+try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";if(/Ho_Chi_Minh|Saigon/.test(tz)||(/^vi/i.test(navigator.language||"")&&!/Seoul/.test(tz)))$("newCur").value="VND";}catch(e){}
 if(!(window.crypto&&crypto.subtle)){$("noCrypto").hidden=false;$("createBtn").disabled=true;}
 showGate();
 </script>
